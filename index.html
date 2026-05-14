@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Mis Finanzas Dark</title>
+    
+    <!-- Vinculación con el manifiesto para que sea instalable -->
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Configuración para que funcione como App Independiente -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#000000">
+
+    <style>
+        :root {
+            --primary: #3949ab;
+            --income: #43a047;
+            --expense: #e53935;
+            --bg: #000000;
+            --card-bg: #121212;
+            --text-main: #ffffff;
+            --text-secondary: #b0b0b0;
+            --input-bg: #1e1e1e;
+        }
+        
+        body { 
+            font-family: sans-serif; 
+            background: var(--bg); 
+            color: var(--text-main);
+            margin: 0; 
+            padding-bottom: 50px;
+        }
+        
+        .app-header {
+            background: #000;
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid #333;
+        }
+
+        .container { padding: 15px; }
+        
+        .card { 
+            background: var(--card-bg); 
+            border-radius: 15px; 
+            padding: 20px; 
+            margin-bottom: 15px; 
+            border: 1px solid #222;
+        }
+
+        .balance-grid { display: flex; gap: 10px; }
+        .stat { flex: 1; background: #1a1a1a; padding: 15px; border-radius: 10px; text-align: center; }
+        .stat span { display: block; font-size: 0.7rem; color: var(--text-secondary); margin-bottom: 5px; }
+        
+        input { 
+            width: 100%; 
+            padding: 15px; 
+            margin: 10px 0; 
+            border-radius: 10px; 
+            border: 1px solid #333; 
+            background: var(--input-bg); 
+            color: white; 
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+
+        .btn-group { display: flex; gap: 10px; }
+        button { flex: 1; padding: 15px; border-radius: 10px; border: none; font-weight: bold; color: white; }
+        .btn-in { background: var(--income); }
+        .btn-out { background: var(--expense); }
+
+        .history-item { 
+            display: flex; 
+            justify-content: space-between; 
+            padding: 10px 0; 
+            border-bottom: 1px solid #222; 
+        }
+        .monto-in { color: #81c784; }
+        .monto-out { color: #e57373; }
+    </style>
+</head>
+<body>
+
+    <div class="app-header">
+        <h2 style="margin:0; font-size:1.2rem;">CONTROL FINANCIERO</h2>
+    </div>
+
+    <div class="container">
+        <div class="card">
+            <span style="font-size:0.7rem; color:var(--text-secondary)">TASA BCV (EDITABLE)</span>
+            <input type="number" id="tasa-bcv" value="510.78" step="0.01">
+        </div>
+
+        <div class="card">
+            <div class="balance-grid">
+                <div class="stat"><span>DÓLARES</span><b id="saldo-usd">$0.00</b></div>
+                <div class="stat"><span>BOLÍVARES</span><b id="saldo-bs">Bs. 0,00</b></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <input type="text" id="concepto" placeholder="Descripción">
+            <input type="number" id="monto" placeholder="Monto $">
+            <div class="btn-group">
+                <button class="btn-in" onclick="agregar(true)">+ INGRESO</button>
+                <button class="btn-out" onclick="agregar(false)">- GASTO</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Historial</h3>
+            <div id="historial"></div>
+            <button onclick="limpiar()" style="background:none; color:#444; width:100%; margin-top:20px;">Borrar todo</button>
+        </div>
+    </div>
+
+    <script>
+        // Carga inicial de datos desde el teléfono
+        let db = JSON.parse(localStorage.getItem('mi_caja')) || { saldo: 0, logs: [] };
+
+        function actualizar() {
+            const tasa = parseFloat(document.getElementById('tasa-bcv').value) || 1;
+            document.getElementById('saldo-usd').innerText = `$${db.saldo.toFixed(2)}`;
+            document.getElementById('saldo-bs').innerText = `Bs. ${(db.saldo * tasa).toLocaleString('es-VE')}`;
+            
+            const lista = document.getElementById('historial');
+            lista.innerHTML = '';
+            db.logs.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'history-item';
+                div.innerHTML = `
+                    <span>${item.desc}</span>
+                    <span class="${item.tipo === 'in' ? 'monto-in' : 'monto-out'}">
+                        ${item.tipo === 'in' ? '+' : '-'}$${item.monto.toFixed(2)}
+                    </span>
+                `;
+                lista.appendChild(div);
+            });
+            localStorage.setItem('mi_caja', JSON.stringify(db));
+        }
+
+        function agregar(esIngreso) {
+            const desc = document.getElementById('concepto').value;
+            const monto = parseFloat(document.getElementById('monto').value);
+            
+            if (desc && monto > 0) {
+                db.saldo += esIngreso ? monto : -monto;
+                db.logs.unshift({ desc, monto, tipo: esIngreso ? 'in' : 'out' });
+                document.getElementById('concepto').value = '';
+                document.getElementById('monto').value = '';
+                actualizar();
+            }
+        }
+
+        function limpiar() {
+            if(confirm("¿Borrar todo?")) {
+                db = { saldo: 0, logs: [] };
+                actualizar();
+            }
+        }
+
+        document.getElementById('tasa-bcv').addEventListener('input', actualizar);
+        actualizar();
+    </script>
+</body>
+</html>
